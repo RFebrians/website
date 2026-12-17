@@ -17,10 +17,13 @@
 import datetime, hashlib, html, json, os, pathlib, re, sys, urllib.request
 from email.utils import format_datetime
 
-SITE = 'https://taskdesk.dev'
+SITE = 'https://dreamshift.dev'
 APP = os.environ.get('APP_REPO', 'taskdeskdev/taskdesk')
 REPO = f'https://github.com/{APP}'
 FEED = f'{SITE}/changelog/feed.xml'
+# The feed items' GUIDs keep the repository's first name for good, whatever APP_REPO says: the GitHub organization
+# moves from taskdeskdev to dreamshiftdev, and a new prefix would make feed readers show every release again.
+GUID_PREFIX = 'taskdeskdev/taskdesk'
 root = pathlib.Path(__file__).resolve().parent.parent
 HIGHLIGHTS = 15  # notes with more list items than this show this many up front and fold the rest, grouped
 try:
@@ -29,6 +32,22 @@ try:
 except Exception:  # no tz database: UTC
     US = datetime.timezone.utc
 report = []
+
+# Announcements that are not releases: listed between the releases by date, and in the feed under their own id.
+NEWS = [
+    dict(id='dreamshift', title='Taskdesk is now Dreamshift',
+         date=datetime.datetime(2026, 12, 18, 9, 0, tzinfo=datetime.timezone.utc),
+         notes='<p>Taskdesk has a new name: Dreamshift. It is the same product, made by the same team and the same company.</p>\n'
+               '<ul>\n'
+               '<li>taskdesk.dev redirects to dreamshift.dev.</li>\n'
+               '<li>The apps update themselves and keep all your data and settings.</li>\n'
+               '<li>The <code>taskdesk</code> command keeps working until June 30, 2027, next to the new <code>dreamshift</code> command.</li>\n'
+               '<li><code>TASKDESK_*</code> environment variables keep working; <code>DREAMSHIFT_*</code> ones are added.</li>\n'
+               '<li><code>taskdesk://</code> links keep working.</li>\n'
+               '<li>Mail to @taskdesk.dev addresses still arrives.</li>\n'
+               '<li>The GitHub organization moves from taskdeskdev to dreamshiftdev next week. Old GitHub links redirect.</li>\n'
+               '</ul>'),
+]
 
 
 # ---- fetch ---------------------------------------------------------------------------------------------------------
@@ -439,6 +458,12 @@ def relink(fragment):
 
 
 def entry_html(e):
+    if e.get('news'):
+        return f'''    <section class="cl-entry" id="{html.escape(e["id"])}">
+    <h2><a href="#{html.escape(e["id"])}">{html.escape(e["title"])}</a> <span class="cl-beta">News</span></h2>
+    <p class="cl-date"><time datetime="{e["date"]:%Y-%m-%d}">{us_date(e["date"])}</time></p>
+{e["notes"]}
+    </section>'''
     badge = ' <span class="cl-beta">Beta</span>' if e['beta'] else ' <span class="cl-beta cl-stable">Stable</span>'
     notes = e['notes'] or '<p>No release notes.</p>'
     builds = ''
@@ -459,10 +484,10 @@ def page(entries):
     header = relink(tpl[tpl.index('<header'):tpl.index('</header>') + len('</header>')].replace(' aria-current="page"', ''))
     footer = relink(tpl[tpl.index('<footer'):])
     title = 'Changelog & Release Notes'
-    desc = 'What changed in each Taskdesk release, newest first: server, web, desktop and phone apps.'
+    desc = 'What changed in each Dreamshift release, newest first: server, web, desktop and phone apps.'
     url = f'{SITE}/changelog/'
     ld = json.dumps({'@context': 'https://schema.org', '@graph': [
-        {'@type': 'CollectionPage', 'name': 'Taskdesk Changelog & Release Notes', 'url': url, 'description': desc},
+        {'@type': 'CollectionPage', 'name': 'Dreamshift Changelog & Release Notes', 'url': url, 'description': desc},
         {'@type': 'BreadcrumbList', 'itemListElement': [
             {'@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': f'{SITE}/'},
             {'@type': 'ListItem', 'position': 2, 'name': 'Changelog', 'item': url}]}
@@ -473,12 +498,12 @@ def page(entries):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{title} | Taskdesk</title>
+<title>{title} | Dreamshift</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{url}">
-<link rel="alternate" type="application/rss+xml" title="Taskdesk releases" href="{FEED}">
+<link rel="alternate" type="application/rss+xml" title="Dreamshift releases" href="{FEED}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Taskdesk">
+<meta property="og:site_name" content="Dreamshift">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
@@ -502,7 +527,7 @@ def page(entries):
 <main class="dpage">
   <div class="wrap doc-wrap">
     <h1>Changelog</h1>
-    <p class="lede">What changed in each Taskdesk release, newest first. Taken from the <a href="{REPO}/releases">releases on GitHub</a>. Follow along with the <a href="feed.xml">RSS feed</a>.</p>
+    <p class="lede">What changed in each Dreamshift release, newest first. Taken from the <a href="{REPO}/releases">releases on GitHub</a>. Follow along with the <a href="feed.xml">RSS feed</a>.</p>
     <article class="doc-body cl">
 {body}
     </article>
@@ -516,11 +541,20 @@ def feed(entries):
         return format_datetime(d.astimezone(datetime.timezone.utc), usegmt=True)
     items = []
     for e in entries:
-        t = f'Taskdesk {e["version"]}' + (' (beta)' if e['beta'] else ' (stable)')
+        if e.get('news'):
+            items.append(f'''  <item>
+    <title>{html.escape(e["title"])}</title>
+    <link>{SITE}/changelog/#{html.escape(e["id"])}</link>
+    <guid isPermaLink="false">news@{html.escape(e["id"])}</guid>
+    <pubDate>{rfc(e["date"])}</pubDate>
+    <description>{html.escape(e["notes"])}</description>
+  </item>''')
+            continue
+        t = f'Dreamshift {e["version"]}' + (' (beta)' if e['beta'] else ' (stable)')
         items.append(f'''  <item>
     <title>{html.escape(t)}</title>
     <link>{SITE}/changelog/#{html.escape(e["tag"])}</link>
-    <guid isPermaLink="false">{html.escape(APP)}@{html.escape(e["tag"])}</guid>
+    <guid isPermaLink="false">{GUID_PREFIX}@{html.escape(e["tag"])}</guid>
     <pubDate>{rfc(e["date"])}</pubDate>
     <description>{html.escape(e["feed_notes"] or "No release notes.")}</description>
   </item>''')
@@ -528,10 +562,10 @@ def feed(entries):
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
-  <title>Taskdesk releases</title>
+  <title>Dreamshift releases</title>
   <link>{SITE}/changelog/</link>
   <atom:link href="{FEED}" rel="self" type="application/rss+xml"/>
-  <description>What changed in each Taskdesk release, newest first.</description>
+  <description>What changed in each Dreamshift release, newest first.</description>
   <language>en-us</language>
   <lastBuildDate>{last}</lastBuildDate>
 {chr(10).join(items)}
@@ -545,6 +579,7 @@ def main():
     if '--out' in sys.argv:
         out = pathlib.Path(sys.argv[sys.argv.index('--out') + 1])
     entries = build(fetch())
+    entries = sorted(entries + [dict(n, news=True) for n in NEWS], key=lambda e: e['date'], reverse=True)
     d = out / 'changelog'
     d.mkdir(parents=True, exist_ok=True)
     (d / 'index.html').write_text(page(entries))
