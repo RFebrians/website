@@ -47,9 +47,10 @@
 .done .ft { display: flex; align-items: center; gap: 12px; margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 22px; color: var(--muted); }
 .done .ft .sp { flex: 1; }
 .still { position: absolute; left: 64px; right: 64px; top: 600px; text-align: center; font: 500 30px var(--mono); color: var(--amber); }
+.lab .lgs{display:inline-flex;gap:14px;margin-left:22px;align-items:center}
 </style></head>
 <body><div id="stage"></div>
-<script src="./stage.js"></script><script src="./example.js"></script>
+<script src="./logos.js"></script><script src="./stage.js"></script><script src="./example.js"></script>
 <style>
 .half.l { transition: none; }
 /* v6: less text, bigger */
@@ -71,6 +72,7 @@
 </style>
 <script>
 // Film v5 · the comparison after the drop. Local time 0 = the drop.
+const LS = 40;
 const D = 8.8; // the site's cut: both sides from the start, Dreamshift done early, the verdict sooner (the film keeps 17.5 s)
 window.TASK = 'Cancel unused subscriptions';
 const R0 = 0;            // both panes from the start
@@ -82,7 +84,7 @@ function half(side) {
   const sh = el(h, 'shake');
   const inner = el(sh, null); css(inner, { position: 'absolute', inset: '0', padding: '64px 64px 0' });
   const lab = el(inner, 'lab', side === 'l'
-    ? `<span class="dot amb" style="width:12px;height:12px"></span>Your AI, today<span class="sp"></span><span class="clk"></span>`
+    ? `<span class="dot amb" style="width:12px;height:12px"></span>Your AI, today<span class="lgs">${['claude','codex','antigravity'].map(k=>logoSvg(k,LS)).join('')}</span><span class="sp"></span><span class="clk"></span>`
     : `<img src="../icon.png" alt=""><span class="wmk" style="color:#fafaf8">Dreamshift</span><span class="sp"></span><span class="clk"></span>`);
   el(inner, 'task', TASK);
   const st = el(inner, 'st');

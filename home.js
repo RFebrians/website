@@ -106,16 +106,50 @@
     crew.append(d);
   });
 
-  // The film in a dialog: our own video file (no third party, plays everywhere), loaded only when someone asks to watch it.
-  const film = document.getElementById('film'), vid = film.querySelector('video');
+  // The film in a dialog. It plays from YouTube (privacy-enhanced host, loaded only when someone asks to watch it).
+  // If YouTube cannot play it here (blocked script, embed error, no answer in 6 s), our own video file takes over, so it always plays.
+  const film = document.getElementById('film'), vid = film.querySelector('video'), ytBox = document.getElementById('film-yt');
+  const YT_ID = 'QVUfBivaMYU', YT_ID_V = '-mzd9OYQAnY'; // the film and its vertical cut (Short)
+  let ytPlayer = null, ytTimer = 0, ytApi = null;
+  const isPhone = () => matchMedia('(max-width: 640px) and (orientation: portrait)').matches;
+  const stopYt = () => { clearTimeout(ytTimer); if (ytPlayer) { try { ytPlayer.destroy(); } catch (e) {} ytPlayer = null; } ytBox.hidden = true; ytBox.replaceChildren(Object.assign(document.createElement('div'), { id: 'film-yt-p' })); };
+  const playOwn = () => {
+    stopYt();
+    if (isPhone()) { vid.poster = vid.dataset.posterV; vid.src = vid.dataset.srcV; } else { vid.poster = 'film/poster.jpg'; vid.src = vid.dataset.src; }
+    vid.hidden = false; vid.play().catch(() => {});
+    film.querySelector('[data-note]').textContent = 'Playing from dreamshift.dev.'; film.querySelector('[data-own]').hidden = true;
+  };
+  const loadApi = () => ytApi || (ytApi = new Promise((ok, no) => {
+    if (window.YT && window.YT.Player) return ok();
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => no(new Error('blocked'));
+    window.onYouTubeIframeAPIReady = ok; document.head.append(s);
+  }));
+  const playYt = () => {
+    vid.hidden = true; ytBox.hidden = false; ytBox.replaceChildren(Object.assign(document.createElement('div'), { id: 'film-yt-p' }));
+    ytTimer = setTimeout(playOwn, 6000);
+    loadApi().then(() => {
+      if (!film.open) return;
+      ytPlayer = new YT.Player('film-yt-p', {
+        host: 'https://www.youtube-nocookie.com', videoId: isPhone() ? YT_ID_V : YT_ID, width: '100%', height: '100%',
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: e => { e.target.playVideo(); },
+          onStateChange: e => { if (e.data === 1 || e.data === 3) clearTimeout(ytTimer); },
+          onError: playOwn,
+        },
+      });
+    }).catch(playOwn);
+  };
   document.querySelectorAll('[data-film]').forEach(btn => btn.addEventListener('click', e => {
     e.stopPropagation();
-    if (matchMedia('(max-width: 640px) and (orientation: portrait)').matches) { vid.poster = vid.dataset.posterV; vid.src = vid.dataset.srcV; } else { vid.poster = 'film/poster.jpg'; vid.src = vid.dataset.src; }
-    film.showModal(); vid.play().catch(() => {});
+    film.querySelector('.yt').style.aspectRatio = isPhone() ? '9 / 16' : '';
+    film.querySelector('[data-note]').textContent = 'Plays from YouTube.'; film.querySelector('[data-own]').hidden = false;
+    film.showModal(); playYt();
   }));
+  film.querySelector('[data-own]').addEventListener('click', playOwn);
   film.querySelector('[data-close]').addEventListener('click', () => film.close());
   film.addEventListener('click', e => { if (e.target === film) film.close(); });
-  film.addEventListener('close', () => { vid.pause(); vid.removeAttribute('src'); vid.load(); });
+  film.addEventListener('close', () => { stopYt(); vid.pause(); vid.removeAttribute('src'); vid.load(); vid.hidden = true; });
 })();
 
 // Scroll hint arrow: scrolls one screen down, hides once the page has moved.

@@ -47,12 +47,14 @@
 .done .sum, .done .ft { display: none; }
 .verdict { position: absolute; left: 0; right: 0; top: 800px; text-align: center; font: 600 130px/1.08 var(--sans); letter-spacing: -0.045em; opacity: 0; }
 .verdict .soft { color: var(--muted); }
+.lab .lgs{display:inline-flex;gap:14px;margin-left:22px;align-items:center}
 </style>
 </head>
 <body><div id="stage"></div>
-<script src="./stage-v.js"></script><script src="./example.js"></script>
+<script src="./logos.js"></script><script src="./stage-v.js"></script><script src="./example.js"></script>
 <script>
 // Film v5 · the comparison after the drop. Local time 0 = the drop.
+const LS = 40;
 const D = 17.5;
 window.TASK = 'Cancel unused subscriptions';
 const R0 = 6.8;          // the right screen (Dreamshift) takes over here
@@ -64,7 +66,7 @@ function half(side) {
   const sh = el(h, 'shake');
   const inner = el(sh, null); css(inner, { position: 'absolute', inset: '0', padding: '40px 56px 0' });
   const lab = el(inner, 'lab', side === 'l'
-    ? `<span class="dot amb" style="width:12px;height:12px"></span>Your AI, today<span class="sp"></span><span class="clk"></span>`
+    ? `<span class="dot amb" style="width:12px;height:12px"></span>Your AI, today<span class="lgs">${['claude','codex','antigravity'].map(k=>logoSvg(k,LS)).join('')}</span><span class="sp"></span><span class="clk"></span>`
     : `<img src="../icon.png" alt=""><span class="wmk" style="color:#fafaf8">Dreamshift</span><span class="sp"></span><span class="clk"></span>`);
   el(inner, 'task', TASK);
   const st = el(inner, 'st');
