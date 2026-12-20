@@ -20,5 +20,5 @@
   Write-Host "taskdesk: downloading DreamshiftSetup.exe ($channel)"
   Invoke-WebRequest -UseBasicParsing "$repo/download/$tag/DreamshiftSetup.exe" -OutFile $file
   Start-Process -FilePath $file
-  Write-Host 'taskdesk: the installer is running; Taskdesk opens when it is done'
+  Write-Host 'taskdesk: the installer is running; Dreamshift opens when it is done'
 }
