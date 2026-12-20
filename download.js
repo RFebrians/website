@@ -1,5 +1,6 @@
 // The download page: every way to get Dreamshift in one place. Stable files live on the release `desktop` (fixed links);
-// beta files on the build the pointer release `desktop-beta` names (GitHub's public API). The channel colours the page.
+// beta files on the build the pointer release `desktop-beta` names (GitHub's public API), or on that pointer release
+// itself, which carries the same files, while the API does not answer (rate limit). The channel colours the page.
 // mobile.html loads it too for its download rows, store badges and its small Stable/Beta switch: it has no terminal,
 // server box or channel note, so every element below may be missing.
 (function () {
@@ -47,7 +48,8 @@
     return Math.round(h / 24) + ' days ago';
   }
   function apply() {
-    var i = info[chan], base = REPO + '/download/' + (chan === 'beta' && i ? i.tag : 'desktop') + '/';
+    var i = info[chan], ptr = chan === 'beta' ? 'desktop-beta' : 'desktop';
+    var base = REPO + '/download/' + (chan === 'beta' && i ? i.tag : ptr) + '/';
     document.body.classList.toggle('beta', chan === 'beta');
     document.querySelectorAll('.badge.tf').forEach(function (a) { a.hidden = chan !== 'beta'; });
     document.querySelectorAll('[data-file]').forEach(function (a) {
@@ -57,7 +59,7 @@
     // beta ones (.badge.tf): TestFlight on iPhone, Google Play's open testing on Android. A store whose page is not
     // public yet (Google Play until its first production review is through) has no link, only "Coming soon".
     document.querySelectorAll('[data-store]').forEach(function (a) { a.hidden = chan === 'beta'; });
-    var rel = REPO + '/tag/' + (i ? i.tag : 'desktop');
+    var rel = REPO + '/tag/' + (i ? i.tag : ptr);
     // The files sit on the desktop app's own build (desktop-v0.4.130: app 0.4.0, build 130), which can be older than
     // the Dreamshift release it belongs to (v0.4.1): the link names the build, the version note opens the release itself.
     var build = i && /\.(\d+)$/.exec(i.tag);
@@ -71,7 +73,7 @@
     if (srv) srv.textContent = cmds().server[0];
   }
   function load(ch) {
-    if (info[ch] !== undefined) return;
+    if (info[ch] !== undefined) return; // asked already or answered; a failed answer clears it, so the next pick asks again
     info[ch] = null;
     fetch(API + 'desktop-' + ch).then(function (r) { return r.json(); }).then(function (j) {
       var m = /(desktop-v[\d.]+)/.exec(j.body || ''), v = /\((?:Taskdesk|Dreamshift) (v[^)\s]+)\)/.exec(j.body || '');
@@ -85,7 +87,11 @@
         if (chan === ch) apply();
       });
     }).catch(function () {
-      if (ch === 'beta' && chan === 'beta') { chan = 'stable'; pick('stable'); var n = document.querySelector('[data-chan-note]'); if (n) n.textContent = 'Beta is not reachable right now.'; }
+      // GitHub's API did not answer (often its limit for one address, #5759): the files still come from the pointer
+      // release (apply's `ptr`), only the version note is missing. Ask again on the next pick of this channel.
+      info[ch] = undefined;
+      var n = document.querySelector('[data-chan-note]');
+      if (ch === 'beta' && chan === 'beta' && n) n.textContent = 'Newest beta · version not shown right now ↗';
     });
   }
   function pick(ch) {
